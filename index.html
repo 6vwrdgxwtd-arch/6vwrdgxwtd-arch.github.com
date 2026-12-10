@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>神聖帝國</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <meta name="theme-color" content="#0a0a0a">
+  <style>
+    :root { --bg: #0f0f0f; --panel: #1a1a1a; --accent: #f5d061; --text: #eee; --msg-bg: #262626; }
+    body.special-mode { --bg: #140505; --panel: #240a0a; --accent: #ff3b3b; --msg-bg: #361010; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; transition: 0.3s; }
+    #login-screen { position: fixed; inset: 0; background: #0a0a0a; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    #login-screen img { width: 110px; height: 110px; border-radius: 50%; margin-bottom: 15px; border: 2px solid #f5d061; }
+    input, button { padding: 12px; border-radius: 8px; border: 1px solid #333; background: #1a1a1a; color: #fff; font-size: 15px; margin: 6px 0; width: 100%; max-width: 320px; }
+    button { background: var(--accent); color: #000; font-weight: bold; border: none; cursor: pointer; }
+    header { background: var(--panel); padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: bold; color: var(--accent); font-size: 16px; white-space: nowrap; }
+    .brand img { width: 32px; height: 32px; border-radius: 50%; }
+    #search-bar { flex: 1; max-width: 150px; padding: 6px 10px; margin: 0; font-size: 13px; }
+    #codes-bar { display: flex; gap: 8px; padding: 8px 12px; background: #0a0a0a; overflow-x: auto; border-bottom: 1px solid #333; align-items: center; }
+    .code-tab { padding: 6px 12px; border-radius: 8px; background: #222; border: 1px solid #444; font-size: 13px; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .code-tab.active { background: var(--accent); color: #000; font-weight: bold; border-color: var(--accent); }
+    .code-action { font-size: 11px; opacity: 0.75; padding: 2px 4px; border-radius: 4px; }
+    #topics-bar { display: flex; gap: 8px; padding: 8px 12px; background: #141414; overflow-x: auto; border-bottom: 1px solid #222; }
+    .topic-chip { padding: 4px 11px; border-radius: 15px; background: #262626; font-size: 12px; white-space: nowrap; cursor: pointer; }
+    .topic-chip.active { background: var(--accent); color: #000; font-weight: bold; }
+    #chat-box { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { background: var(--msg-bg); padding: 10px 14px; border-radius: 10px; max-width: 80%; align-self: flex-start; word-break: break-word; }
+    .msg.mine { align-self: flex-end; border: 1px solid var(--accent); }
+    .msg-meta { font-size: 11px; color: #999; margin-bottom: 4px; }
+    .loc-link { color: var(--accent); text-decoration: underline; font-size: 13px; display: inline-block; margin-top: 4px; }
+    footer { background: var(--panel); padding: 10px; display: flex; gap: 6px; align-items: center; border-top: 1px solid #333; }
+    #msg-input { flex: 1; margin: 0; max-width: none; }
+    .icon-btn { width: 42px; padding: 10px 0; margin: 0; text-align: center; }
+    #feedback-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 90; align-items: center; justify-content: center; padding: 20px; }
+    .modal-content { background: #1a1a1a; padding: 20px; border-radius: 12px; width: 100%; max-width: 340px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="login-screen">
+    <img src="icon.png" alt="神聖帝國">
+    <h2 style="color:#f5d061; margin-bottom:10px;">神聖帝國 通訊終端</h2>
+    <input type="text" id="username-input" placeholder="輸入你的帳號名稱">
+    <input type="text" id="code-input" placeholder="輸入首個通訊代碼">
+    <input type="text" id="alias-input" placeholder="代碼備注名稱（選填，如：主指揮部）">
+    <button onclick="initialLogin()">接入通訊網路</button>
+    <p id="login-error" style="color:#ff4d4d; font-size:13px; margin-top:8px;"></p>
+  </div>
+  <header>
+    <div class="brand"><img src="icon.png" alt="Logo"><span id="header-title">神聖帝國</span></div>
+    <input type="text" id="search-bar" placeholder="搜尋 / 指令..." onkeyup="handleSearch(event)">
+    <button style="width:auto; padding:6px 10px; font-size:12px; margin:0; white-space:nowrap;" onclick="openFeedback()">意見反饋</button>
+  </header>
+  <div id="codes-bar"></div>
+  <div id="topics-bar"></div>
+  <div id="chat-box"></div>
+  <footer>
+    <button class="icon-btn" onclick="shareLocation()" title="共享即時位置">📍</button>
+    <input type="text" id="msg-input" placeholder="輸入訊息..." onkeypress="if(event.key==='Enter') handleSend()">
+    <button style="width:70px; margin:0;" onclick="handleSend()">發送</button>
+  </footer>
+  <div id="feedback-modal">
+    <div class="modal-content">
+      <h3 style="margin-bottom:10px; color:#f5d061;">系統意見反饋</h3>
+      <input type="text" id="feedback-input" placeholder="請輸入您的建議或代碼...">
+      <button onclick="submitFeedback()">送出反饋</button>
+      <button style="background:#444; color:#fff;" onclick="closeFeedback()">取消</button>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getDatabase, ref, set, push, onValue, remove, onDisconnect, get, off } from "https://gstatic.com";
+
+    // ⚠️ 請在此貼上你從 Firebase 申請的設定金鑰
+    const firebaseConfig = {
+      AIzaSyDgcELFI28iZ7nxxZctKyR0CE1w11NV7hg",
+  authDomain: "holy-empire-design-department.firebaseapp.com",
+  databaseURL: "https://holy-empire-design-department-default-rtdb.firebaseio.com",
+  projectId: "holy-empire-design-department",
+  storageBucket: "holy-empire-design-department.firebasestorage.app",
+  messagingSenderId: "905276983923",
+  appId: "1:905276983923:web:d4a54b380e96d33908f806",
+  measurementId: "G-7B9BVPMD6F"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    let currentUser = "";
+    let activeCodes = [];
+    let codeAliases = JSON.parse(localStorage.getItem('empire_code_aliases') || '{}');
+    let currentCode = "";
+    let currentTopic = "綜合大廳";
+    let isSpecialMode = false;
+    let sendClickCount = 0;
+    let lastClickTime = 0;
+    let currentMsgRef = null;
+    let currentTopicRef = null;
+    const sessionId = Math.random().toString(36).substring(2, 10);
+
+    function saveAlias(code, alias) {
+      if (alias && alias.trim()) codeAliases[code] = alias.trim();
+      else delete codeAliases[code];
+      localStorage.setItem('empire_code_aliases', JSON.stringify(codeAliases));
+    }
+
+    function getDisplayCodeName(code) {
+      return codeAliases[code] ? `${codeAliases[code]} (${code})` : code;
+    }
+
+    async function connectToCode(code) {
+      const onlineRef = ref(db, `channels/${code}/online/${currentUser}`);
+      const snapshot = await get(onlineRef);
+      if (snapshot.exists() && snapshot.val() !== sessionId) return false;
+      await set(onlineRef, sessionId);
+      onDisconnect(onlineRef).remove();
+      return true;
+    }
+
+    window.initialLogin = async () => {
+      const user = document.getElementById('username-input').value.trim();
+      const firstCode = document.getElementById('code-input').value.trim();
+      const firstAlias = document.getElementById('alias-input').value.trim();
+      const errEl = document.getElementById('login-error');
+      if (!user || !firstCode) { errEl.innerText = "請填寫帳號名稱與首個通訊代碼"; return; }
+
+      currentUser = user;
+      if (!(await connectToCode(firstCode))) {
+        errEl.innerText = `錯誤：帳號「${user}」已在通訊代碼 [${firstCode}] 在線，無法重複登入！`;
+        return;
+      }
+      if (firstAlias) saveAlias(firstCode, firstAlias);
+      activeCodes.push(firstCode);
+      document.getElementById('login-screen').style.display = 'none';
+      switchCode(firstCode);
+    };
+
+    window.addNewCode = async () => {
+      const newCode = prompt("請輸入要加入的新通訊代碼：");
+      if (!newCode || !newCode.trim()) return;
+      const code = newCode.trim();
+      if (activeCodes.includes(code)) { switchCode(code); return; }
+      if (!(await connectToCode(code))) {
+        alert(`加入失敗：帳號「${currentUser}」已在通訊代碼 [${code}] 在線，單一帳號不能同時在線兩個相同通訊地址！`);
+        return;
+      }
+      const alias = prompt(`請為代碼 [${code}] 輸入備注名稱（直接按確定可略過）：`, codeAliases[code] || "");
+      if (alias !== null) saveAlias(code, alias);
+      activeCodes.push(code);
+      switchCode(code);
+    };
+
+    window.editAlias = (e, code) => {
+      e.stopPropagation();
+      const newAlias = prompt(`修改通訊代碼 [${code}] 的備注名稱（留空可清除備注）：`, codeAliases[code] || "");
+      if (newAlias !== null) { saveAlias(code, newAlias); renderCodesBar(); }
+    };
+
+    window.leaveCode = async (e, code) => {
+      e.stopPropagation();
+      if (activeCodes.length <= 1) { alert("至少需保留一個通訊代碼在線！"); return; }
+      await remove(ref(db, `channels/${code}/online/${currentUser}`));
+      activeCodes = activeCodes.filter(c => c !== code);
+      if (currentCode === code) switchCode(activeCodes[0]);
+      else renderCodesBar();
+    };
+
+    window.switchCode = (code) => {
+      currentCode = code;
+      currentTopic = "綜合大廳";
+      document.getElementById('header-title').innerText = `神聖帝國 (${currentUser})`;
+      renderCodesBar();
+      listenTopics();
+      listenMessages();
+    };
+
+    function renderCodesBar() {
+      const bar = document.getElementById('codes-bar');
+      bar.innerHTML = "";
+      activeCodes.forEach(c => {
+        const isActive = c === currentCode;
+        const closeBtn = activeCodes.length > 1 ? `<span class="code-action" onclick="leaveCode(event, '${c}')" title="退出此代碼">✕</span>` : '';
+        bar.innerHTML += `<div class="code-tab ${isActive ? 'active' : ''}" onclick="switchCode('${c}')"><span>📡 ${getDisplayCodeName(c)}</span><span class="code-action" onclick="editAlias(event, '${c}')" title="修改備注">✏️</span>${closeBtn}</div>`;
+      });
+      bar.innerHTML += `<div class="code-tab" onclick="addNewCode()">+ 新增代碼</div>`;
+    }
+
+    function listenTopics() {
+      if (currentTopicRef) off(currentTopicRef);
+      currentTopicRef = ref(db, `channels/${currentCode}/topics`);
+      onValue(currentTopicRef, (snap) => {
+        const bar = document.getElementById('topics-bar');
+        bar.innerHTML = `<div class="topic-chip ${currentTopic==='綜合大廳'?'active':''}" onclick="switchTopic('綜合大廳')"># 綜合大廳</div>`;
+        if (snap.exists()) {
+          Object.keys(snap.val()).forEach(t => {
+            bar.innerHTML += `<div class="topic-chip ${currentTopic===t?'active':''}" onclick="switchTopic('${t}')"># ${t}</div>`;
+          });
+        }
+        bar.innerHTML += `<div class="topic-chip" onclick="createTopic()">+ 自創項目</div>`;
+      });
+    }
+
+    window.createTopic = async () => {
+      const name = prompt(`在「${getDisplayCodeName(currentCode)}」中新增聊天項目：`);
+      if (name && name.trim()) {
+        await set(ref(db, `channels/${currentCode}/topics/${name.trim()}`), true);
+        switchTopic(name.trim());
+      }
+    };
+
+    window.switchTopic = (topic) => { currentTopic = topic; listenTopics(); listenMessages(); };
+
+    function listenMessages(filterKeyword = "") {
+      if (currentMsgRef) off(currentMsgRef);
+      currentMsgRef = ref(db, `channels/${currentCode}/messages/${currentTopic}`);
+      onValue(currentMsgRef, (snap) => {
+        const box = document.getElementById('chat-box');
+        box.innerHTML = "";
+        if (!snap.exists()) return;
+        snap.forEach(child => {
+          const data = child.val();
+          if (filterKeyword && !data.text.includes(filterKeyword)) return;
+          const div = document.createElement('div');
+          div.className = `msg ${data.user === currentUser ? 'mine' : ''}`;
+          let content = `<div class="msg-meta">${data.user} • ${data.time} ${data.isSpecial ? '🔒' : ''}</div><div>${data.text}</div>`;
+          if (data.lat && data.lng) {
+            content += `<a class="loc-link" target="_blank" href="https://google.com{data.lat},${data.lng}">📍 查看即時位置座標</a>`;
+          }
+          div.innerHTML = content;
+          box.appendChild(div);
+        });
+        box.scrollTop = box.scrollHeight;
+      });
+    }
+
+    window.handleSend = async () => {
+      const now = Date.now();
+      if (isSpecialMode) {
+        sendClickCount = (now - lastClickTime < 1500) ? sendClickCount + 1 : 1;
+        lastClickTime = now;
+        if (sendClickCount >= 10) {
+          sendClickCount = 0;
+          const msgRef = ref(db, `channels/${currentCode}/messages/${currentTopic}`);
+          const snap = await get(msgRef);
+          if (snap.exists()) {
+            snap.forEach(child => {
+              if (child.val().isSpecial === true) remove(ref(db, `channels/${currentCode}/messages/${currentTopic}/${child.key}`));
+            });
+          }
+          alert(`已銷毀「${getDisplayCodeName(currentCode)}」中「${currentTopic}」的所有特殊模式紀錄（一般訊息已保留）！`);
+          return;
+        }
+      }
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      await push(ref(db, `channels/${currentCode}/messages/${currentTopic}`), {
+        user: currentUser, text: text, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), isSpecial: isSpecialMode
+      });
+    };
+
+    window.shareLocation = () => {
+      if (!navigator.geolocation) { alert("此裝置不支援定位功能"); return; }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        await push(ref(db, `channels/${currentCode}/messages/${currentTopic}`), {
+          user: currentUser, text: "分享了我的即時位置", lat: pos.coords.latitude, lng: pos.coords.longitude, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), isSpecial: isSpecialMode
+        });
+      }, () => alert("無法取得位置，請確認已開啟手機定位權限"));
+    };
+
+    window.openFeedback = () => document.getElementById('feedback-modal').style.display = 'flex';
+    window.closeFeedback = () => document.getElementById('feedback-modal').style.display = 'none';
+    window.submitFeedback = () => {
+      const val = document.getElementById('feedback-input').value.trim();
+      document.getElementById('feedback-input').value = "";
+      closeFeedback();
+      if (val === "debug-backchat") {
+        isSpecialMode = true; sendClickCount = 0; document.body.classList.add('special-mode');
+        alert("警告：已進入特殊聊天模式。連按發送鍵 10 下可銷毀本模式紀錄。");
+      } else if (val) {
+        alert("感謝您的意見反饋，已傳送至神聖帝國管理中心！");
+      }
+    };
+
+    window.handleSearch = (e) => {
+      const val = e.target.value.trim();
+      if (val === "backrock" && isSpecialMode) {
+        isSpecialMode = false; sendClickCount = 0; document.body.classList.remove('special-mode');
+        e.target.value = ""; alert("已恢復為一般模式。"); listenMessages(); return;
+      }
+      listenMessages(val);
+    };
+  </script>
+</body>
+</html>
